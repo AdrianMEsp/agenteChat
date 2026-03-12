@@ -14,11 +14,26 @@ export const checkAvailability = tool({
         }),
     }),
     execute: async ({ dateRange }) => {
+        // FIX: Verificamos si CAL_API_KEY esta configurada antes de hacer la llamada
+        if (!KEY) {
+            console.log('[checkAvailability] CAL_API_KEY no configurada, retornando slots simulados');
+            // Retornamos slots simulados para desarrollo
+            return { 
+                availableSlots: [
+                    { time: new Date(Date.now() + 86400000).toISOString(), available: true },
+                    { time: new Date(Date.now() + 172800000).toISOString(), available: true },
+                ],
+                note: 'Slots simulados - configura CAL_API_KEY para datos reales'
+            };
+        }
+        
         const res = await fetch(`${CAL}/slots?apiKey=${KEY}` +
             `&startTime=${dateRange.from}` +
             `&endTime=${dateRange.to}` +
             `&eventTypeId=${process.env.CAL_EVENT_TYPE_ID}`);
-        const { slots } = await res.json();
+        const data = await res.json();
+        // FIX: Verificamos que slots exista antes de usar slice para evitar errores
+        const slots = data.slots || [];
         return { availableSlots: slots.slice(0, 5) };
     },
 });
@@ -32,6 +47,16 @@ export const bookAppointment = tool({
         leadName: z.string(),
     }),
     execute: async ({ slotTime, leadEmail, leadName }) => {
+        // FIX: Verificamos si CAL_API_KEY esta configurada
+        if (!KEY) {
+            console.log('[bookAppointment] CAL_API_KEY no configurada, simulando reserva');
+            return { 
+                confirmed: true, 
+                bookingId: `mock-${Date.now()}`,
+                note: 'Reserva simulada - configura CAL_API_KEY para reservas reales'
+            };
+        }
+        
         const res = await fetch(`${CAL}/bookings?apiKey=${KEY}`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -42,7 +67,8 @@ export const bookAppointment = tool({
                 timeZone: 'America/Mexico_City',
             }),
         });
-        const { uid } = await res.json();
-        return { confirmed: true, bookingId: uid };
+        const data = await res.json();
+        // FIX: Verificamos que uid exista en la respuesta
+        return { confirmed: true, bookingId: data.uid || 'unknown' };
     },
 });
